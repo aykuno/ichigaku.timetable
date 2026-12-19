@@ -75,7 +75,18 @@ test('saved preferences use a separate authenticated encryption key and nonce', 
   const one=await api.seal(session,preferences),two=await api.seal(session,preferences);
   assert.notEqual(one.iv,two.iv);
   assert.ok(!JSON.stringify(one).includes('架空教員'));
-  assert.deepEqual((await api.open(password,one)).preferences,preferences);
+  // Legacy saves gain an empty calendar without losing their existing fields.
+  const migrated=(await api.open(password,one)).preferences;
+  assert.deepEqual(migrated,{...preferences,schoolDays:{}});
+  const withMonday=api.update(migrated,{type:'school-day',date:'2026-10-07',value:0});
+  assert.deepEqual(withMonday.schoolDays,{'2026-10-07':0});
+  const encrypted=await api.seal(session,withMonday);
+  assert.ok(!JSON.stringify(encrypted).includes('2026-10-07'));
+  assert.deepEqual((await api.open(password,encrypted)).preferences,withMonday);
+  for(const date of ['2026-02-01','2027-02-30','2027-04-01']){
+    assert.deepEqual(api.update(withMonday,{type:'school-day',date,value:6}),withMonday);
+  }
+  assert.deepEqual(api.update(withMonday,{type:'school-day',date:'2026-10-07',value:null}),migrated);
   await assert.rejects(api.open('wrong-password',one));
   const tampered=Buffer.from(one.ciphertext,'base64');tampered[0]^=1;
   await assert.rejects(api.open(password,{...one,ciphertext:tampered.toString('base64')}));
