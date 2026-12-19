@@ -15,6 +15,7 @@
   const allFrames=()=>toolsFrame?[...frames,toolsFrame]:frames;
   let payload, sessionHtml = '', frames = [], generation = 0, busy = false, timer = null;
   const selections = new Map();
+  let calendarDate='';
   const SAVED_KEY = 'ichigaku.timetable.preferences.v1';
   let preferenceSession = null, preferences = preferenceCrypto.empty(), saveQueue = Promise.resolve(), differenceOn = true, activePdf = null;
   const IDLE_MS = 30 * 60 * 1000;
@@ -214,7 +215,7 @@
     clearTools();
     frames = [];
     selections.clear();
-    sessionHtml = '';
+    sessionHtml = '';calendarDate='';
     preferenceSession = null;
     preferences = preferenceCrypto.empty();
     saveQueue = Promise.resolve();
@@ -327,7 +328,7 @@
   });
   document.getElementById('home').addEventListener('click',()=>{
     if(!sessionHtml)return;
-    cancelPair();closePdf();clearTools();container.replaceChildren();frames=[];selections.clear();
+    calendarDate='';cancelPair();closePdf();clearTools();container.replaceChildren();frames=[];selections.clear();
     differenceOn=true;differences.setAttribute('aria-pressed','true');
     const panel=createScreen(1);panel.querySelector('iframe').dataset.home='true';
     setComparing(false);window.scrollTo(0,0);resetTimer();
@@ -340,6 +341,15 @@
     const frame=allFrames().find(frame=>event.source===frame.contentWindow);
     if(!frame||!event.data)return;
     const data=event.data;
+    if(data.type==='school-calendar-ready'){
+      send(frame,{type:'timetable-preferences',preferences});
+      send(frame,{type:'school-date',date:calendarDate});
+    }
+    if(data.type==='school-date'&&frame!==toolsFrame&&(data.date===''||preferenceCrypto.inYear(data.date))){
+      calendarDate=data.date;
+      for(const target of allFrames())if(target!==frame)send(target,{type:'school-date',date:calendarDate});
+      resetTimer();
+    }
     if(data.type==='timetable-activity')resetTimer();
     if(data.type==='timetable-feature-ready'){send(frame,{type:'timetable-preferences',preferences});broadcastComparison();}
     if(frame!==toolsFrame&&data.type==='timetable-selection'&&typeof data.key==='string'&&data.key.length<300){if(data.key==='')selections.delete(frame);else if(/^(teacher|class):/.test(data.key))selections.set(frame,data.key);else return;if(pairPdf&&selections.get(frame)!==pairPdf.keys[frames.indexOf(frame)])cancelPair('時間割が変わりました。もう一度PDF保存を押してください。');broadcastComparison();}

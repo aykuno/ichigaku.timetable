@@ -110,8 +110,22 @@ try{
     assert.equal(await app.locator('#now-text .now-entry').count(),2);
     assert.ok((await app.locator('.now-current .now-heading').textContent()).includes('現在：火曜6限 英コミュⅢ'));
     assert.equal(await app.locator('.now-current .now-detail').textContent(),'担当：富永・中野靖');
-    assert.ok((await app.locator('.now-next .now-heading').textContent()).includes('次の授業：水曜1限 芸術'));
+    assert.ok((await app.locator('.now-next .now-heading').textContent()).includes('次の授業：10/7（水） → 月曜時間割 1限 数学Ⅲ'));
+    assert.equal(await app.locator('.now-next .now-detail').textContent(),'担当：担任A');
+    await page.clock.setSystemTime(new Date('2026-10-06T23:40:00Z'));await select('6-2');
+    assert.equal(await app.locator('.cell.now-cell[data-period="0"][data-day="0"]').count(),1);
+    assert.ok((await app.locator('.now-current').textContent()).includes('10/7（水） → 月曜時間割 1限 数学Ⅲ'));
+    // Keep the checks for a regular Wednesday and the two teachers.
+    await page.clock.setSystemTime(new Date('2026-10-27T05:30:00Z'));await select('6-2');
+    assert.ok((await app.locator('.now-next .now-heading').textContent()).includes('次の授業：10/28（水） 1限 芸術'));
     assert.equal(await app.locator('.now-next .now-detail').textContent(),'担当：宮田・宇佐見');
+    await page.clock.setSystemTime(new Date('2026-11-13T04:25:00Z'));await select('6-2');
+    assert.equal(await app.locator('.cell.now-cell').count(),0);
+    assert.equal(await app.locator('#cal-rows .cal-row').count(),4);
+    await page.clock.setSystemTime(new Date('2026-09-21T00:00:00Z'));await select('6-2');
+    assert.ok((await app.locator('.now-current').textContent()).includes('登校日'));
+    assert.equal(await app.locator('.cell.now-cell').count(),0);
+    await page.clock.setSystemTime(new Date('2026-10-06T05:30:00Z'));await select('6-2');
     assert.ok(!(await app.locator('#now-text').textContent()).includes(' ／ '));
     for(const d of [0,1,2,4,5]){
       const cell=app.locator('.cell[data-period="6"][data-day="'+d+'"]');
@@ -152,7 +166,7 @@ try{
     await page.clock.setSystemTime(new Date('2026-10-10T04:20:00Z'));await select('6-2');
     assert.ok((await app.locator('#now-text').textContent()).includes('現在：授業時間外'));
     assert.equal(await app.locator('.cell.now-cell').count(),0);
-    assert.ok(!/次の授業：土曜[567]限/.test(await app.locator('#now-text').textContent()));
+    assert.ok(!/次の授業：[^\n]*土(?:曜|）|曜時間割)\s*[567]限/.test(await app.locator('#now-text').textContent()));
     await page.clock.setSystemTime(new Date('2026-10-04T23:40:00Z'));await select('6-2');
     await app.locator('#viewer .cell[data-period="0"][data-day="0"]').click();
     assert.equal(await app.locator('#viewer .title').textContent(),'担任A');
@@ -299,7 +313,7 @@ try{
     await select('6-2');
     assert.equal(await app.locator('.cell.now-cell').count(),1);
     assert.ok((await app.locator('#now-text').textContent()).includes('現在：月曜1限'));
-    assert.ok((await app.locator('#now-text').textContent()).includes('次の授業：水曜3限 家庭'));
+    assert.ok((await app.locator('#now-text').textContent()).includes('次の授業：10/7（水） → 月曜時間割 1限 数学Ⅲ'));
     await page.waitForFunction(async password=>{
       try{
         const raw=localStorage.getItem('ichigaku.timetable.preferences.v1');
